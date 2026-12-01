@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nordlicht</title>
+<meta name="description" content="Kooperatives Kartenspiel für zwei: Lasst das Nordlicht immer höher steigen – online, jeder auf dem eigenen Gerät.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap">
+<style>
+/* Layout: Himmel oben (Spielfeld), darunter Mitspieler, Fuchs Fjell und die eigene Hand */
+:root{
+  --sky:#0a1022; --panel:#111a31; --panel-2:#17223f; --line:#27355a;
+  --text:#e9eef8; --muted:#9aa7c2; --glow:#5ef2b0; --warn:#ff8a7a;
+  --pa:#ffb86b; --pb:#8fd3ff; --pf:#c9a8ff;
+  --display:'Fredoka','Trebuchet MS',system-ui,sans-serif;
+  --body:'Nunito','Segoe UI',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--sky);color:var(--text)}
+body{font-family:var(--body);font-size:16px;line-height:1.45;
+  background:radial-gradient(ellipse 120% 60% at 50% -10%,rgba(94,242,176,.16),transparent 60%),radial-gradient(ellipse 80% 40% at 80% 0%,rgba(140,120,255,.14),transparent 70%),var(--sky);background-attachment:fixed}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:820px;margin:0 auto;padding-block:14px 48px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+.p0{--pc:var(--pa)} .p1{--pc:var(--pb)} .p2{--pc:var(--pf)}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+p{margin:0}
+.muted{color:var(--muted)}
+.eyebrow{font-size:.74rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:1.6rem;color:var(--glow)}
+.top .spacer{flex:1}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px}
+.quit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.9rem}
+.toast{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#3a2326;border:1px solid var(--warn);padding:10px 14px;border-radius:12px}
+.btn{background:var(--pc,var(--glow));color:#0b1224;font-weight:800;border:0;border-radius:999px;padding:12px 22px;font-size:1rem;box-shadow:0 3px 0 rgba(0,0,0,.4)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
+.btn.small{padding:7px 14px;font-size:.9rem}
+.btn.risky{background:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.panel.active{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc),0 0 24px -6px var(--pc)}
+.panel h2{font-size:1.5rem;color:var(--pc,var(--text))}
+.phead{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.pname{font-family:var(--display);font-size:1.3rem;color:var(--pc);line-height:1;font-weight:600}
+.you{font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;font-weight:800;color:#0b1224;background:var(--pc);padding:1px 7px;border-radius:999px}
+.turn{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--pc);border:1px solid var(--pc);padding:1px 7px;border-radius:999px}
+.stat{color:var(--muted);font-size:.9rem}
+.hint{font-weight:700}
+.small{font-size:.88rem}
+
+/* Spielfeld */
+.board{display:grid;grid-template-columns:auto auto 1fr;gap:14px;align-items:center;background:linear-gradient(180deg,rgba(94,242,176,.08),rgba(17,26,49,.4));border:1px solid var(--line);border-radius:18px;padding:14px}
+.spot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.spot .eyebrow{font-size:.66rem}
+.trail{display:flex;gap:3px;min-height:30px;align-items:flex-end}
+.meta{display:flex;flex-direction:column;gap:10px;min-width:0}
+.scale{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.chip{width:24px;height:16px;border-radius:4px;background:var(--cc);box-shadow:inset 0 -2px rgba(0,0,0,.25)}
+.arrow{color:var(--muted);font-size:.85rem}
+.rev{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#0b1224;background:var(--warn);padding:1px 7px;border-radius:999px}
+.order{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.92rem}
+.order .o{padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--pc)}
+.order .o.now{background:var(--pc);color:#0b1224;font-weight:800;border-color:var(--pc)}
+.order .o.out{opacity:.4;text-decoration:line-through}
+.status{font-family:var(--display);font-size:1.25rem;font-weight:600;color:var(--pc,var(--text))}
+
+/* Karten */
+.hand{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.slotwrap{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px}
+.cap{font-size:.66rem;color:var(--muted);text-align:center;line-height:1.1;max-width:100%;overflow-wrap:anywhere}
+.cd{width:64px;height:92px;border-radius:10px;border:0;padding:0;position:relative;display:block;flex:none;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--cc) 100%,#fff 12%),color-mix(in srgb,var(--cc) 78%,#000 22%));
+  color:var(--ci);box-shadow:0 3px 0 rgba(0,0,0,.45);transition:transform .15s ease,box-shadow .15s ease;overflow:hidden}
+.cd .n{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:2.3rem;line-height:1;padding-bottom:10px}
+.cd .cn{position:absolute;top:4px;left:6px;font-family:var(--display);font-weight:700;font-size:.85rem}
+.cd .wave{position:absolute;left:0;right:0;bottom:0;height:42%;opacity:.35}
+.cd .lvl{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:2px;align-items:flex-end;height:12px}
+.cd .lvl i{flex:1;border-radius:1px;background:currentColor;opacity:.22}
+.cd .lvl i.on{opacity:.85}
+.cd .sym{position:absolute;top:4px;right:4px;width:18px;height:18px}
+.cd.back{background:radial-gradient(circle at 30% 25%,#fff4 0 1px,transparent 2px) 0 0/14px 14px,radial-gradient(circle at 70% 60%,#fff3 0 1px,transparent 2px) 0 0/19px 19px,linear-gradient(170deg,#1d2a52,#0d1430);border:2px solid #34477a}
+.cd.back .aur{position:absolute;left:-10%;right:-10%;top:30%;height:36%;background:linear-gradient(90deg,transparent,rgba(94,242,176,.55),rgba(150,120,255,.45),transparent);filter:blur(6px);transform:rotate(-12deg)}
+.cd.big{width:84px;height:120px}
+.cd.big .n{font-size:3rem}
+.cd.mini{width:24px;height:34px;border-radius:5px;box-shadow:none}
+.cd.mini .n{font-size:.95rem;padding-bottom:0}
+.cd.ghost{background:transparent;border:2px dashed var(--line);box-shadow:none}
+button.cd:not(:disabled):hover{transform:translateY(-3px)}
+.cd.sel{transform:translateY(-10px);box-shadow:0 0 0 3px var(--pc,var(--glow)),0 10px 14px rgba(0,0,0,.5)}
+.cd:disabled{cursor:default}
+.cd.dim{filter:saturate(.35) brightness(.6)}
+.badge{position:absolute;top:-2px;right:-2px;min-width:24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:.85rem;background:#0b1224;border:2px solid var(--glow);z-index:2}
+.badge.no{border-color:var(--warn)}
+.tag{position:absolute;left:50%;transform:translateX(-50%);bottom:-1px;background:var(--glow);color:#0b1224;font-size:.58rem;font-weight:800;padding:0 5px;border-radius:999px 999px 0 0;text-transform:uppercase;letter-spacing:.05em;z-index:2;white-space:nowrap}
+.tag.lock{background:var(--pf)}
+.cwrap{position:relative;display:inline-block}
+.legend{font-size:.85rem;color:var(--muted)}
+.log{display:flex;flex-direction:column;gap:4px;margin:0;padding-left:18px;font-size:.92rem;color:var(--muted)}
+.log li:first-child{color:var(--text)}
+.result{font-family:var(--display);font-size:2.2rem;color:var(--glow);line-height:1.05;font-weight:700}
+.result small{display:block;font-family:var(--body);font-size:1rem;color:var(--muted);margin-top:6px;font-weight:400}
+.count{font-family:var(--display);font-size:3.2rem;line-height:1;color:var(--text)}
+.wait{display:flex;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--pc,var(--glow));animation:pulse 1.4s ease-in-out infinite;flex:none}
+@keyframes pulse{50%{opacity:.25}}
+
+/* Start */
+.hero{display:flex;flex-direction:column;gap:10px;padding-top:12px}
+.hero h1{font-size:clamp(3rem,13vw,5.2rem);line-height:.95;font-weight:700;background:linear-gradient(90deg,#5ef2b0,#8fd3ff 45%,#c9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:60ch;font-size:1.06rem}
+.fan{display:flex;gap:6px;flex-wrap:wrap}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-weight:800}
+.field input[type=text]{background:var(--sky);border:1px solid var(--line);border-left:5px solid var(--pc);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit;width:100%}
+.choice{display:flex;gap:8px;align-items:flex-start;font-size:.95rem;color:var(--muted);font-weight:400!important}
+.choice input{accent-color:var(--pc,var(--glow));width:18px;height:18px;flex:none;margin-top:2px}
+.choice b{color:var(--text)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:800}
+details ul{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:68ch}
+.conn{font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.conn .led{width:9px;height:9px;border-radius:50%;background:#6c7a92}
+.conn.ok .led{background:#5fd38a}
+.conn.bad .led{background:var(--warn)}
+.invite{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.invite input{flex:1 1 260px;min-width:0;background:var(--sky);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit;font-size:.9rem}
+
+@media (max-width:560px){
+  .form{grid-template-columns:minmax(0,1fr)}
+  .board{grid-template-columns:auto auto;gap:12px}
+  .board .meta{grid-column:1 / -1}
+  .cd{width:54px;height:78px}
+  .cd .n{font-size:1.9rem}
+  .cd.big{width:72px;height:104px}
+  .cd.big .n{font-size:2.6rem}
+  .cd.mini{width:22px;height:31px}
+  .hand{gap:6px}
+  .slotwrap{width:54px}
+  .cap{font-size:.6rem}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app" class="wrap"><section class="hero"><p class="eyebrow">Gemeinsam für zwei</p><h1>Nordlicht</h1><p>Wird geladen …</p></section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"></script>
+<script>
+/* ---------- Karten ---------- */
+const COLS=[
+  {n:'Weiß',   c:'#eef1f4', i:'#25304a'},
+  {n:'Gelb',   c:'#f5cf3f', i:'#3b2f05'},
+  {n:'Orange', c:'#f4923a', i:'#3d1d02'},
+  {n:'Rot',    c:'#e0464b', i:'#ffffff'},
+  {n:'Türkis', c:'#22c0ae', i:'#04302b'},
+  {n:'Blau',   c:'#3b68df', i:'#ffffff'}
+];
+// 34 Karten: 6 Farben × Zahlen 0–5, ohne Weiß 0 und Blau 5. Nummern 34/35 = die zwei Polwechsel-Karten.
+const CARDS=[];
+for(let col=0;col<6;col++)for(let num=0;num<6;num++){if((col===0&&num===0)||(col===5&&num===5))continue;CARDS.push({col,num});}
+const NORMAL=CARDS.length; // 34
+const BUDDY=2, BUDDY_NAME='Fjell';
+const RATING=[
+  [0,'Perfektes Nordlicht!','Keine einzige Karte ist übrig. Probiert als Nächstes den Polwechsel.'],
+  [2,'Fast perfekt!','Nur ein Hauch hat gefehlt.'],
+  [5,'Richtig gut.','Mit etwas Glück klappt es beim nächsten Mal ganz.'],
+  [10,'Ordentlich.','Da geht noch mehr – gleich nochmal?'],
+  [Infinity,'Das Licht ist erloschen.','Manchmal will der Himmel nicht. Neuer Versuch!']
+];
+
+/* Verbindung: zwei öffentliche Vermittlungs-Server (MQTT), damit ein Ausfall nicht stört.
+   Der Spielstand liegt dort als "gemerkte" Nachricht unter einem zufälligen Spiel-Code,
+   die Tipps unter <Code>/tipps. */
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const TOPIC_PREFIX='nordlicht-spiel/v1/';
+const LOCAL_KEY='nordlicht-lokal-v1';
+const LOCAL_TIPS='nordlicht-lokal-tipps-v1';
+const params=new URLSearchParams(location.search);
+const DEVICE_KEY='nordlicht-geraet'+(params.get('geraet')?'-'+params.get('geraet').replace(/[^a-z0-9]/gi,''):'');
+
+let S=null;            // Spielstand
+let T={g:0,rev:0,by:'',m:{}}; // Tipps: m[Karte]={k:'play'|'no',s:Platz}
+let mode='setup';      // 'setup' | 'online' | 'local'
+const net={clients:[],status:[],gameId:null,myId:null,ended:false,endedRev:-1,notFound:false,libMissing:false};
+const ui={confirmQuit:false,names:['',''],starter:0,seat:0,vEx:false,vTide:false,sel:null,bsel:null,exMode:false,turnKey:'',toast:'',copied:false};
+
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const nm=s=>s===BUDDY?BUDDY_NAME:esc(S.names[s]);
+const rand=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';const r=new Uint32Array(n);crypto.getRandomValues(r);for(let i=0;i<n;i++)s+=a[r[i]%a.length];return s;};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function store(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function fetchStore(k){try{const t=localStorage.getItem(k);return t?JSON.parse(t):null;}catch(e){return null;}}
+function deviceId(){let d=fetchStore(DEVICE_KEY);if(!d){d='g_'+rand(16);store(DEVICE_KEY,d);}return d;}
+const cardName=c=>`${COLS[CARDS[c].col].n} ${CARDS[c].num}`;
+const turns=c=>CARDS[c].col===0||CARDS[c].num===0; // Richtungswechsel: alle weißen Karten und jede 0
+
+/* ---------- Spiellogik (ohne Bildschirm, auch für Tests) ---------- */
+function rank(c){const k=CARDS[c].col;return S.crev?5-k:k;}
+function topCard(){return S.pile[S.pile.length-1];}
+function canPlay(c){const t=topCard();if(t==null)return true;return CARDS[c].num>CARDS[t].num||rank(c)>rank(t);}
+function hasCards(s){return s===BUDDY?(S.bOpen.some(x=>x!=null)||S.bHidden.length>0):S.hands[s].length>0;}
+function playable(s){
+  if(s===BUDDY)return S.bOpen.filter(c=>c!=null&&canPlay(c));
+  return S.hands[s].filter(h=>h.c!==S.exLock&&canPlay(h.c)).map(h=>h.c);
+}
+function leftCount(){
+  return S.hands[0].length+S.hands[1].length+S.bOpen.filter(c=>c!=null).length+S.bHidden.length
+    +S.deck.filter(c=>c<NORMAL).length+(S.ex!=null?1:0);
+}
+function addLog(t){S.log.unshift(t);if(S.log.length>8)S.log.length=8;}
+function newGame(names,starter,seats,variants){
+  const ids=shuffle([...Array(NORMAL).keys()]);
+  const prev=S;
+  S={online:!!seats,seats:seats||null,names,v:{ex:!!variants.ex,tide:!!variants.tide},
+     gno:(prev&&prev.gno||0)+1,rev:(prev&&prev.rev)||0,firstStarter:starter,starter};
+  S.pile=[ids.pop()];
+  S.hands=[0,1].map(()=>ids.splice(0,3).map(c=>({c,f:'me'})).concat(ids.splice(0,2).map(c=>({c,f:'team'}))));
+  S.bHidden=ids.splice(0,2);
+  S.bOpen=ids.splice(0,3);
+  S.ex=S.v.ex?ids.pop():null;
+  if(S.v.tide){ids.push(NORMAL,NORMAL+1);shuffle(ids);}
+  S.deck=ids; S.dir=1; S.crev=false; S.swaps=0; S.exLock=null; S.exUsed=false;
+  S.fresh=[null,null,null]; S.result=null; S.log=[]; S.cur=starter;
+  addLog(`Neues Spiel. <b>${nm(starter)}</b> fängt an.`);
+  beginTurn();
+}
+function beginTurn(){
+  ui.sel=null;ui.bsel=null;ui.exMode=false;
+  if(!playable(S.cur).length){finish('stuck');return;}
+  S.phase='play';
+  S.lphase=S.online?null:(S.cur===BUDDY?'buddy':'coverAdvice');
+}
+function advance(){
+  S.exLock=null; S.exUsed=false;
+  for(let i=1;i<=3;i++){
+    const s=((S.cur+S.dir*i)%3+3)%3;
+    if(hasCards(s)){S.cur=s;beginTurn();return;}
+  }
+  // Alle Hände leer: Bei der Tauschkarten-Variante kommt die Tauschkarte als letzte Karte auf den Stapel – wenn sie passt.
+  if(S.ex!=null){
+    const c=S.ex;
+    if(canPlay(c)){S.pile.push(c);S.ex=null;addLog(`Zum Schluss passt die Tauschkarte ${cardName(c)} auf den Stapel.`);}
+    else addLog(`Die Tauschkarte ${cardName(c)} passt zum Schluss nicht mehr.`);
+  }
+  finish('done');
+}
+function drawCard(){
+  while(S.deck.length){
+    const c=S.deck.pop();
+    if(c>=NORMAL){
+      S.swaps++; S.crev=S.swaps===1;
+      addLog(S.crev?'<b>Polwechsel!</b> Die Farbfolge ist jetzt umgekehrt: Blau ist am niedrigsten, Weiß am höchsten.':'<b>Zweiter Polwechsel</b> – die Farbfolge gilt wieder normal.');
+      continue;
+    }
+    return c;
+  }
+  return null;
+}
+function playHand(p,c){
+  if(S.phase!=='play'||S.cur!==p||p===BUDDY||c===S.exLock)return false;
+  const i=S.hands[p].findIndex(h=>h.c===c); if(i<0)return false;
+  const h=S.hands[p][i];
+  if(!canPlay(c)){S.wrong={p,c,top:topCard()};finish('wrong');return true;}
+  S.hands[p].splice(i,1); S.pile.push(c);
+  let msg=`<b>${nm(p)}</b> legt ${cardName(c)}${h.f==='team'?' (blind)':''}.`;
+  if(turns(c)){S.dir*=-1;msg+=' Richtungswechsel!';}
+  addLog(msg);
+  const d=drawCard();
+  S.fresh[p]=d;
+  if(d!=null)S.hands[p].push({c:d,f:h.f==='me'?'team':'me'});
+  advance(); return true;
+}
+function playBuddy(slot){
+  if(S.phase!=='play'||S.cur!==BUDDY)return false;
+  const c=S.bOpen[slot]; if(c==null||!canPlay(c))return false;
+  S.pile.push(c);
+  let msg=`<b>${BUDDY_NAME}</b> legt ${cardName(c)}.`;
+  if(turns(c)){S.dir*=-1;msg+=' Richtungswechsel!';}
+  addLog(msg);
+  const d=drawCard();
+  if(d!=null)S.bOpen[slot]=d;
+  else if(S.bHidden.length){S.bOpen[slot]=S.bHidden.pop();addLog(`${BUDDY_NAME} deckt eine verdeckte Karte auf.`);}
+  else S.bOpen[slot]=null;
+  S.fresh[BUDDY]=S.bOpen[slot];
+  advance(); return true;
+}
+function canExchange(p){return S.v.ex&&S.phase==='play'&&S.cur===p&&p!==BUDDY&&S.ex!=null&&!S.exUsed&&S.hands[p].length>=2;}
+function exchange(p,c){
+  if(!canExchange(p))return false;
+  const i=S.hands[p].findIndex(h=>h.c===c); if(i<0)return false;
+  const out=S.hands[p][i];
+  S.hands[p][i]={c:S.ex,f:'me'};
+  S.exLock=S.ex; S.ex=out.c; S.exUsed=true;
+  addLog(`<b>${nm(p)}</b> nimmt die Tauschkarte und legt ${cardName(out.c)} als neue Tauschkarte aus.`);
+  if(!playable(p).length)finish('stuck');
+  return true;
+}
+function finish(reason){
+  S.phase='over'; S.lphase=null;
+  S.result={reason,left:leftCount(),who:S.cur};
+  if(reason==='done')addLog('Alle spielbaren Karten liegen auf dem Ablagestapel.');
+  else if(reason==='stuck')addLog(`<b>${nm(S.cur)}</b> kann keine Karte mehr legen.`);
+  else addLog(`<b>${nm(S.cur)}</b> legt blind ${cardName(S.wrong.c)} – passt nicht.`);
+}
+/* ---------- Ende Spiellogik ---------- */
+
+/* ---------- Verbindung ---------- */
+const mySeat=()=>S&&S.online&&S.seats?S.seats.indexOf(net.myId):-1;
+const cacheKey=()=>'nordlicht-spiel-'+net.gameId;
+const tipsKey=()=>mode==='local'?LOCAL_TIPS:'nordlicht-tipps-'+net.gameId;
+const topic=()=>TOPIC_PREFIX+net.gameId;
+const ttopic=()=>topic()+'/tipps';
+function payload(){return JSON.stringify(S?S:{ended:true,rev:net.endedRev,by:net.myId});}
+function publishTo(c){try{c.publish(topic(),payload(),{qos:1,retain:true});}catch(e){}}
+function publishTipsTo(c){try{c.publish(ttopic(),JSON.stringify(T),{qos:1,retain:true});}catch(e){}}
+function publishAll(){net.clients.forEach(c=>{if(c)publishTo(c);});}
+function publishTipsAll(){net.clients.forEach(c=>{if(c)publishTipsTo(c);});}
+function cacheSave(){store(cacheKey(),S?S:{ended:true,rev:net.endedRev});}
+function saveLocal(){if(mode==='local')store(LOCAL_KEY,S);}
+function connectOnline(){
+  if(typeof mqtt==='undefined'){net.libMissing=true;render();return;}
+  BROKERS.forEach((url,i)=>{
+    net.status[i]='connecting';
+    let c;
+    try{c=mqtt.connect(url,{clientId:'nl_'+rand(12),clean:true,connectTimeout:8000,reconnectPeriod:4000,keepalive:30});}
+    catch(e){net.status[i]='bad';return;}
+    net.clients[i]=c;
+    let heard=false,heardT=false;
+    c.on('connect',()=>{
+      net.status[i]='ok'; heard=false; heardT=false; render();
+      c.subscribe([topic(),ttopic()],{qos:1},err=>{
+        if(err)return;
+        // Nichts gemerkt auf diesem Server? Dann eigenen Stand nachliefern.
+        setTimeout(()=>{
+          if(!heard&&(S?mySeat()>=0:net.ended))publishTo(c);
+          if(!heardT&&T.rev>0&&S&&mySeat()>=0)publishTipsTo(c);
+        },3000);
+      });
+    });
+    c.on('message',(t,buf)=>{
+      if(t===ttopic()){heardT=true;onTips(buf.toString());}
+      else{heard=true;onRemote(buf.toString());}
+    });
+    c.on('offline',()=>{net.status[i]='bad';render();});
+    c.on('reconnect',()=>{if(net.status[i]!=='ok')net.status[i]='connecting';});
+    c.on('error',()=>{});
+  });
+  setTimeout(()=>{if(!S&&!net.ended){net.notFound=true;render();}},10000);
+}
+function onRemote(txt){
+  if(!txt)return;
+  let o;try{o=JSON.parse(txt);}catch(e){return;}
+  if(!o||typeof o.rev!=='number')return;
+  const cur=S?S.rev:net.endedRev;
+  const newer=o.rev>cur||(o.rev===cur&&S&&o.by&&S.by&&o.by>S.by&&txt!==JSON.stringify(S));
+  if(newer){
+    if(o.ended){S=null;net.ended=true;net.endedRev=o.rev;}
+    else{S=o;net.ended=false;net.notFound=false;}
+    cacheSave();render();
+  } else if(o.rev<cur&&(S?mySeat()>=0:net.ended)){
+    publishAll(); // dieser Server hatte einen älteren Stand
+  }
+}
+function onTips(txt){
+  if(!txt)return;
+  let o;try{o=JSON.parse(txt);}catch(e){return;}
+  if(!o||typeof o.rev!=='number'||!o.m)return;
+  if(o.rev>T.rev||(o.rev===T.rev&&o.by>T.by)){T=o;store(tipsKey(),T);render();}
+  else if(o.rev<T.rev&&S&&mySeat()>=0)publishTipsAll();
+}
+function commit(){
+  if(mode!=='online'){saveLocal();render();return;}
+  S.rev=(S.rev||0)+1;S.by=net.myId;
+  cacheSave();publishAll();render();
+}
+function endOnline(){
+  net.endedRev=(S?S.rev:net.endedRev)+1;S=null;net.ended=true;
+  cacheSave();publishAll();render();
+}
+function inviteUrl(){return location.origin+location.pathname+'#'+net.gameId;}
+function goHome(){history.replaceState(null,'',location.pathname+location.search);location.reload();}
+
+/* Tipps */
+function tipOf(c){return T.g===S.gno?T.m[c]:null;}
+function cycleTip(c,seat){
+  if(T.g!==S.gno)T={g:S.gno,rev:T.rev,by:T.by,m:{}};
+  const cur=T.m[c];
+  if(!cur)T.m[c]={k:'play',s:seat};
+  else if(cur.k==='play')T.m[c]={k:'no',s:seat};
+  else delete T.m[c];
+  T.rev++;T.by=net.myId||'lokal';
+  store(tipsKey(),T);
+  if(mode==='online')publishTipsAll();
+  render();
+}
+
+/* ---------- Darstellung ---------- */
+const SYM='<svg class="sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6"/><path d="M4 12A8 8 0 0 1 17.7 6.4"/><path d="M17.5 2.5v4h-4"/><path d="M6.5 21.5v-4h4"/></svg>';
+const WAVE='<svg class="wave" viewBox="0 0 64 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 C10 6 20 30 32 16 S54 4 64 14 V40 H0Z" fill="currentColor"/><path d="M0 28 C12 18 22 38 34 26 S54 18 64 26 V40 H0Z" fill="currentColor" opacity=".6"/></svg>';
+function faceInner(c,size){
+  const k=CARDS[c];
+  if(size==='mini')return `<span class="n">${k.num}</span>`;
+  let lvl='';for(let i=0;i<6;i++)lvl+=`<i class="${i<=k.col?'on':''}"></i>`;
+  return `${WAVE}<span class="cn">${k.num}</span><span class="n">${k.num}</span>${turns(c)?SYM:''}<span class="lvl">${lvl}</span>`;
+}
+function cardHTML(c,o={}){
+  // o: {face, size, act, data, sel, dis, dim, tip, tag, lockTag, label}
+  const k=c!=null&&c<NORMAL?CARDS[c]:null;
+  const cls=['cd'];
+  if(o.size)cls.push(o.size);
+  if(!o.face)cls.push('back');
+  if(o.sel)cls.push('sel');
+  if(o.dim)cls.push('dim');
+  const style=o.face?`style="--cc:${COLS[k.col].c};--ci:${COLS[k.col].i}"`:'';
+  const label=o.face?`${cardName(c)}${turns(c)?', Richtungswechsel':''}`:'verdeckte Karte';
+  const inner=o.face?faceInner(c,o.size):'<span class="aur"></span>';
+  const tag=o.isNew?'<span class="tag">neu</span>':o.lockTag?'<span class="tag lock">getauscht</span>':'';
+  const badge=o.tip?`<span class="badge ${o.tip.k}" title="${o.tip.k==='play'?'Tipp: spielen':'Tipp: lieber nicht'}">${o.tip.k==='play'?'👍':'✋'}</span>`:'';
+  const el=o.act
+    ?`<button class="${cls.join(' ')}" ${style} data-act="${o.act}" data-c="${c}" ${o.data||''} ${o.dis?'disabled':''} aria-label="${label}${o.tip?(o.tip.k==='play'?', Tipp spielen':', Tipp lieber nicht'):''}">${inner}</button>`
+    :`<span class="${cls.join(' ')}" ${style} role="img" aria-label="${label}">${inner}</span>`;
+  return `<span class="cwrap">${el}${badge}${tag}</span>`;
+}
+const ghost=(size)=>`<span class="cd ghost${size?' '+size:''}" aria-hidden="true"></span>`;
+
+function viewSeat(){
+  if(S.phase==='over')return -2;
+  if(S.online)return mySeat();
+  if(S.lphase==='advice')return 1-S.cur;
+  if(S.lphase==='turn')return S.cur;
+  return -1;
+}
+function seesFace(owner,f,v){
+  if(v===-2)return true;
+  if(v<0)return false;
+  return owner===v?f==='me':f==='team';
+}
+function connHTML(){
+  if(mode!=='online')return '';
+  if(net.libMissing)return `<span class="conn bad"><span class="led"></span>keine Verbindung</span>`;
+  const ok=net.status.some(s=>s==='ok'),trying=net.status.some(s=>s==='connecting');
+  return ok?`<span class="conn ok"><span class="led"></span>verbunden</span>`
+    :`<span class="conn ${trying?'':'bad'}"><span class="led"></span>${trying?'verbinde …':'keine Verbindung – Züge werden nachgeschickt'}</span>`;
+}
+function headerHTML(){
+  const canQuit=!S.online||mySeat()>=0;
+  return `<div class="top"><h1>Nordlicht</h1>${connHTML()}<span class="spacer"></span>
+  ${!canQuit?'':ui.confirmQuit?`<span class="quit">Spiel ${S.online?'für euch beide ':''}wirklich beenden? <button class="btn ghost small" data-act="quit">Ja, beenden</button><button class="btn small" data-act="noquit">Weiterspielen</button></span>`
+  :`<button class="link" data-act="askquit">Spiel beenden</button>`}</div>`;
+}
+function toastHTML(){return ui.toast?`<div class="toast" role="status"><span>${ui.toast}</span><button class="btn ghost small" data-act="toastx">OK</button></div>`:'';}
+function scaleHTML(){
+  const order=[0,1,2,3,4,5];if(S.crev)order.reverse();
+  return `<div class="scale" aria-label="Farbfolge von niedrig nach hoch">${order.map((k,i)=>`<span class="chip" style="--cc:${COLS[k].c}" title="${COLS[k].n}"></span>${i<5?'<span class="arrow">›</span>':''}`).join('')}${S.crev?' <span class="rev">umgekehrt</span>':''}</div>`;
+}
+function orderHTML(){
+  const seq=[];let s=S.cur;
+  for(let i=0;i<3;i++){seq.push(s);s=((s+S.dir)%3+3)%3;}
+  return `<div class="order"><span class="muted small">Reihenfolge:</span>${seq.map((x,i)=>`<span class="o p${x}${i===0&&S.phase==='play'?' now':''}${!hasCards(x)?' out':''}">${nm(x)}</span>${i<2?'<span class="arrow">→</span>':''}`).join('')}<span class="arrow">→ …</span></div>`;
+}
+function boardHTML(){
+  const top=topCard();
+  const trail=S.pile.slice(-6,-1).map(c=>cardHTML(c,{face:true,size:'mini'})).join('');
+  const deckN=S.deck.filter(c=>c<NORMAL).length;
+  let st='';
+  if(S.phase==='play'){
+    const ms=S.online?mySeat():-1;
+    st=S.cur===BUDDY?`${BUDDY_NAME} ist dran – ihr wählt gemeinsam`:(ms===S.cur?'Du bist dran':`${nm(S.cur)} ist dran`);
+  } else st='Spiel vorbei';
+  return `<section class="board" aria-label="Spielfeld">
+    <div class="spot"><span class="eyebrow">Ablage</span>${cardHTML(top,{face:true,size:'big'})}<div class="trail" title="zuletzt gelegt">${trail}</div></div>
+    <div class="spot"><span class="eyebrow">Stapel</span>${deckN?cardHTML(null,{face:false}):ghost()}<span class="small muted">${deckN} Karten</span>
+      ${S.v.ex?`<span class="eyebrow" style="margin-top:4px">Tauschkarte</span>${S.ex!=null?cardHTML(S.ex,{face:true,size:'mini'}):'<span class="small muted">–</span>'}`:''}</div>
+    <div class="meta">
+      <p class="status p${S.phase==='play'?S.cur:''}">${st}</p>
+      <div><p class="eyebrow">Farbfolge niedrig → hoch</p>${scaleHTML()}</div>
+      ${orderHTML()}
+      <p class="small muted">Spielbar ist eine Karte, wenn ihre <b>Zahl</b> oder ihre <b>Farbe</b> höher ist als die oberste Karte.</p>
+    </div>
+  </section>`;
+}
+function canTip(v,owner){
+  if(S.phase!=='play'||v<0||owner===v||owner===BUDDY)return false;
+  return S.online?true:S.lphase==='advice';
+}
+function actingHere(owner){
+  if(S.phase!=='play'||S.cur!==owner)return false;
+  if(S.online)return owner===BUDDY?mySeat()>=0:mySeat()===owner;
+  return owner===BUDDY?S.lphase==='buddy':S.lphase==='turn';
+}
+function handPanel(owner,v){
+  const isMe=owner===v;
+  const acting=isMe&&actingHere(owner);
+  const tipMode=canTip(v,owner);
+  const cards=S.hands[owner].map(h=>{
+    const face=seesFace(owner,h.f,v);
+    const tp=tipOf(h.c);
+    const tip=tp&&tp.s!==owner?tp:null;
+    const o={face,tip,isNew:S.fresh[owner]===h.c&&S.phase==='play',lockTag:h.c===S.exLock};
+    let cap='';
+    if(v>=0&&S.phase==='play'){
+      if(isMe)cap=h.f==='team'?`nur ${nm(1-owner)} sieht sie`:'';
+      else cap=h.f==='me'?`nur ${nm(owner)} sieht sie`:'';
+    }
+    if(acting){
+      if(ui.exMode){o.act='sel';o.sel=ui.sel===h.c;}
+      else{
+        o.act='sel';o.sel=ui.sel===h.c;
+        if(h.c===S.exLock){o.dis=true;o.dim=true;}
+        else if(face&&!canPlay(h.c)){o.dis=true;o.dim=true;cap='passt nicht';}
+      }
+    } else if(tipMode){o.act='tip';}
+    return `<span class="slotwrap">${cardHTML(h.c,o)}${cap?`<span class="cap">${cap}</span>`:''}</span>`;
+  }).join('')||'<span class="muted">Keine Karten mehr – wird übersprungen.</span>';
+  let controls='';
+  if(acting){
+    const sh=S.hands[owner].find(h=>h.c===ui.sel);
+    if(ui.exMode){
+      controls=`<p class="hint">Welche Karte legst du als neue Tauschkarte aus? Du bekommst ${cardName(S.ex)} dafür.</p>
+        <div class="row"><button class="btn" data-act="doEx" ${sh?'':'disabled'}>Tauschen</button><button class="btn ghost" data-act="noEx">Doch nicht</button></div>`;
+    } else {
+      const hidden=sh&&!seesFace(owner,sh.f,v);
+      controls=`<p class="hint">${sh?(hidden?'Verdeckte Karte gewählt. Passt sie nicht, ist das Spiel sofort vorbei.':'Gewählt: '+cardName(sh.c)+'.'):'Tippe die Karte an, die du legen willst.'}</p>
+        <div class="row"><button class="btn${hidden?' risky':''}" data-act="play" ${sh?'':'disabled'}>${hidden?'Verdeckte Karte legen':'Karte legen'}</button>
+        ${canExchange(owner)?`<button class="btn ghost" data-act="exMode">Tauschkarte nehmen</button>`:''}</div>`;
+    }
+  } else if(tipMode){
+    controls=`<p class="legend">Tippe ${nm(owner)}s Karten an, um Tipps zu geben: einmal 👍 spielen, zweimal ✋ lieber nicht, dreimal weg. ${nm(owner)} sieht die Zeichen sofort.</p>`;
+  } else if(isMe&&S.phase==='play'&&v>=0){
+    const tips=S.hands[owner].some(h=>{const t=tipOf(h.c);return t&&t.s!==owner;});
+    controls=`<p class="legend">Verdeckte Karten siehst du nicht – ${nm(1-owner)} schon.${tips?` Die Zeichen 👍 und ✋ sind Tipps von ${nm(1-owner)}.`:''}</p>`;
+  }
+  const active=S.phase==='play'&&S.cur===owner;
+  const waiting=S.online&&S.seats&&!S.seats[owner]?' <span class="stat">(noch nicht beigetreten)</span>':'';
+  return `<section class="panel p${owner}${active?' active':''}">
+    <div class="phead"><span class="pname">${nm(owner)}</span>${isMe&&S.online?'<span class="you">du</span>':''}${waiting}${active?'<span class="turn">am Zug</span>':''}<span class="stat">${S.hands[owner].length} Karten</span></div>
+    <div class="hand">${cards}</div>${controls}</section>`;
+}
+function buddyPanel(){
+  const acting=actingHere(BUDDY);
+  const open=S.bOpen.map((c,i)=>{
+    if(c==null)return ghost();
+    const o={face:true,isNew:S.fresh[BUDDY]===c&&S.phase==='play'};
+    if(acting){o.act='bsel';o.data=`data-slot="${i}"`;o.sel=ui.bsel===i;if(!canPlay(c)){o.dis=true;o.dim=true;}}
+    return cardHTML(c,o);
+  }).join('');
+  const hidFace=S.bHidden.map(c=>S.phase==='over'?cardHTML(c,{face:true}):cardHTML(null,{face:false})).join('');
+  const active=S.phase==='play'&&S.cur===BUDDY;
+  let controls='';
+  if(acting){
+    controls=`<p class="hint">${ui.bsel!=null?'Gewählt: '+cardName(S.bOpen[ui.bsel])+'.':`Sprecht euch ab und wählt eine von ${BUDDY_NAME}s offenen Karten.`}</p>
+      <div class="row"><button class="btn" data-act="bplay" ${ui.bsel!=null?'':'disabled'}>${BUDDY_NAME} legt diese Karte</button></div>`;
+  } else if(active&&S.online&&mySeat()<0){
+    controls='<p class="muted small">Die beiden wählen gerade.</p>';
+  }
+  return `<section class="panel p2${active?' active':''}">
+    <div class="phead"><span class="pname">${BUDDY_NAME}</span><span class="stat">der Polarfuchs · spielt mit euch</span>${active?'<span class="turn">am Zug</span>':''}</div>
+    <div class="hand">${open}${(S.bHidden.length?'<span class="muted" style="align-self:center;padding:0 4px">+</span>':'')}${hidFace}</div>${controls}</section>`;
+}
+function logHTML(){return `<section class="panel"><p class="eyebrow">Zuletzt</p><ul class="log">${S.log.slice(0,5).map(l=>`<li>${l}</li>`).join('')}</ul></section>`;}
+function rulesHTML(open=false){
+  return `<details ${open?'open':''}><summary>Kurzregeln</summary><ul>
+  <li>Ihr spielt <b>gemeinsam</b>. Ziel: möglichst alle Karten auf den Ablagestapel bringen.</li>
+  <li>Jede gelegte Karte muss <b>höher</b> sein als die oberste: entweder die <b>Zahl</b> oder die <b>Farbe</b> (Weiß › Gelb › Orange › Rot › Türkis › Blau). Eins von beiden reicht.</li>
+  <li>Jeder hat 5 Karten: 3 siehst nur du, 2 sieht nur dein Gegenüber. Nach dem Legen ziehst du nach – <b>immer andersherum</b>: Hast du eine sichtbare Karte gelegt, kommt die neue verdeckt zu dir, und umgekehrt.</li>
+  <li>Tipps sind erlaubt: welche Karte jemand legen soll oder lieber nicht (👍 / ✋). Verboten ist, Zahlen oder Farben zu verraten – auch nicht umschrieben.</li>
+  <li>Karten mit dem Kreis-Pfeil (alle weißen und jede 0) drehen die Reihenfolge um.</li>
+  <li><b>${BUDDY_NAME}</b>, der Polarfuchs, ist der dritte Mitspieler. Ihr entscheidet gemeinsam, welche der 3 offenen Karten ${BUDDY_NAME} legt. Ist der Stapel leer, deckt ${BUDDY_NAME} nach und nach die 2 verdeckten Karten auf.</li>
+  <li>Kann jemand nicht legen, endet das Spiel. Alle übrigen Karten werden gezählt: 0 ist perfekt, 1–2 fast, 3–5 gut, 6–10 ordentlich, ab 11 erloschen.</li>
+  <li><b>Tauschkarte</b> (leichter): Eine offene Karte liegt in der Mitte. Vor deinem Zug darfst du sie gegen eine Handkarte tauschen – die getauschte erst im nächsten Zug legen. Bei nur 1 Handkarte kein Tausch.</li>
+  <li><b>Polwechsel</b> (schwer): Zwei Sonderkarten stecken im Stapel. Wird die erste gezogen, kehrt sich die Farbfolge um; bei der zweiten gilt wieder die normale.</li>
+  </ul></details>`;
+}
+function syncTurnKey(){
+  const key=`${S.gno}|${S.pile.length}|${S.cur}|${S.exUsed}|${S.lphase}|${S.phase}`;
+  if(key!==ui.turnKey){ui.turnKey=key;ui.sel=null;ui.bsel=null;ui.exMode=false;}
+}
+function render(){
+  const app=document.getElementById('app');
+  if(!S){
+    document.title='Nordlicht';
+    app.innerHTML=toastHTML()+(mode==='online'?onlineEmptyHTML():setupHTML());
+    return;
+  }
+  syncTurnKey();
+  const v=viewSeat();
+  if(S.online){
+    const ms=mySeat();
+    const mine=S.phase==='play'&&ms>=0&&(S.cur===ms||S.cur===BUDDY);
+    document.title=mine?(S.cur===BUDDY?`● ${BUDDY_NAME} ist dran – Nordlicht`:'● Du bist dran – Nordlicht'):'Nordlicht';
+  } else document.title='Nordlicht';
+  let h=headerHTML()+toastHTML()+inviteHTML()+joinHTML();
+  if(S.phase==='over')h+=resultHTML();
+  h+=localCoverHTML();
+  h+=boardHTML();
+  const me=v>=0?v:(S.online?0:S.cur===BUDDY?0:S.cur);
+  const other=1-me;
+  h+=handPanel(other,v)+buddyPanel()+handPanel(me,v);
+  h+=logHTML()+rulesHTML();
+  app.innerHTML=h;
+  saveLocal();
+}
+function localCoverHTML(){
+  if(S.online||S.phase!=='play')return '';
+  const p=S.cur,q=1-p;
+  if(S.lphase==='coverAdvice'){
+    return `<section class="panel p${q}"><p class="eyebrow">Gerät weitergeben</p><h2>${nm(q)} gibt Tipps</h2>
+      <p>${nm(p)} ist gleich dran. Zuerst schaut ${nm(q)} auf ${nm(p)}s Karten und markiert Tipps – ${nm(p)} schaut so lange weg.</p>
+      <div class="row"><button class="btn" data-act="lAdvice">Ich bin ${nm(q)} – Karten zeigen</button><button class="link" data-act="lSkip">Ohne Tipps direkt zu ${nm(p)}</button></div></section>`;
+  }
+  if(S.lphase==='advice'){
+    return `<section class="panel p${q}"><p class="eyebrow">Tipps für ${nm(p)}</p><p>Markiere unten ${nm(p)}s Karten. Danach das Gerät an ${nm(p)} geben.</p>
+      <div class="row"><button class="btn p${p}" data-act="lCover">Fertig – Gerät an ${nm(p)}</button></div></section>`;
+  }
+  if(S.lphase==='cover'){
+    return `<section class="panel p${p}"><p class="eyebrow">Gerät weitergeben</p><h2>${nm(p)} ist am Zug</h2>
+      <p>${nm(q)} schaut bitte weg.</p><div class="row"><button class="btn" data-act="lTurn">Ich bin ${nm(p)} – Karten zeigen</button></div></section>`;
+  }
+  return '';
+}
+function resultHTML(){
+  const r=S.result,ms=mySeat(),seated=!S.online||ms>=0;
+  const rt=RATING.find(x=>r.left<=x[0]);
+  let why='';
+  if(r.reason==='done')why='Alle Karten sind gelegt.';
+  else if(r.reason==='stuck')why=`${nm(r.who)} konnte keine Karte mehr legen.`;
+  else why=`${nm(r.who)} hat blind ${cardName(S.wrong.c)} gelegt – das passt nicht auf ${cardName(S.wrong.top)}.`;
+  return `<section class="panel active" style="--pc:var(--glow)"><p class="eyebrow">Spielende</p>
+    <div class="row" style="gap:18px;align-items:center"><span class="count">${r.left}</span><div class="result">${rt[1]}<small>${r.left===1?'1 Karte übrig':r.left+' Karten übrig'}. ${why} ${rt[2]}</small></div></div>
+    ${seated?`<div class="row"><button class="btn" data-act="rematch">Nochmal spielen</button><button class="btn ghost" data-act="home">Zum Start</button></div>`:''}
+    <p class="muted small">Unten sind jetzt alle Karten aufgedeckt.</p></section>`;
+}
+function inviteHTML(){
+  if(!S.online||mySeat()<0)return '';
+  const open=[0,1].filter(p=>!S.seats[p]);
+  if(!open.length)return '';
+  const o=open[0];
+  return `<section class="panel p${o}"><p class="eyebrow">Einladen</p><h2>Schick ${nm(o)} diesen Link</h2>
+    <p class="muted">Am einfachsten per WhatsApp. ${nm(o)} öffnet ihn auf dem eigenen Gerät und tippt auf „Ich bin ${nm(o)}“. Erst dann seht ihr gegenseitig eure Karten richtig.</p>
+    <div class="invite"><input id="invite-link" type="text" readonly value="${esc(inviteUrl())}" aria-label="Einladungslink"><button class="btn" data-act="copy">${ui.copied?'Kopiert':'Link kopieren'}</button></div></section>`;
+}
+function joinHTML(){
+  if(!S.online||mySeat()>=0)return '';
+  const open=[0,1].filter(p=>!S.seats[p]);
+  if(open.length){
+    return `<section class="panel p${open[0]}"><p class="eyebrow">Einladung</p><h2>Mitspielen</h2>
+      <p>${open.length===2?'Das Spiel ist eröffnet.':`<b>${nm(1-open[0])}</b> hat das Spiel eröffnet und wartet auf dich.`}</p>
+      <div class="row">${open.map(p=>`<button class="btn p${p}" data-act="join" data-seat="${p}">Ich bin ${nm(p)}</button>`).join('')}</div></section>`;
+  }
+  return `<section class="panel"><p class="eyebrow">Zuschauen</p>
+    <p>Hier spielen <b>${nm(0)}</b> und <b>${nm(1)}</b>. Du schaust zu. Wenn du eine der beiden Personen bist und nur das Gerät oder den Browser gewechselt hast, übernimm deinen Platz:</p>
+    <div class="row">${[0,1].map(p=>`<button class="btn ghost small p${p}" data-act="join" data-seat="${p}">Ich bin ${nm(p)}</button>`).join('')}</div></section>`;
+}
+function heroHTML(text){
+  const sample=[1,8,15,21,27,33].map(c=>cardHTML(c,{face:true})).join('');
+  return `<section class="hero"><p class="eyebrow">Gemeinsam für zwei · etwa 15 Minuten</p><h1>Nordlicht</h1><p>${text}</p></section><div class="fan">${sample}</div>`;
+}
+function onlineEmptyHTML(){
+  let msg,btn='';
+  if(net.ended){msg='Dieses Spiel wurde beendet.';btn=`<div class="row"><button class="btn" data-act="home">Neues Spiel eröffnen</button></div>`;}
+  else if(net.libMissing){msg='Die Verbindung konnte nicht geladen werden. Prüfe die Internetverbindung und lade die Seite neu.';btn=`<div class="row"><button class="btn" data-act="home">Zum Start</button></div>`;}
+  else if(net.notFound){msg='Zu diesem Link ist noch kein Spielstand angekommen. Entweder ist die Verbindung gerade schlecht – die Seite versucht es weiter –, oder der Link ist nicht vollständig.';btn=`<div class="row"><button class="btn ghost" data-act="home">Neues Spiel eröffnen</button></div>`;}
+  else msg='Spielstand wird geladen …';
+  return heroHTML('Lasst das Nordlicht gemeinsam immer höher steigen.')+
+    `<section class="panel"><div class="wait">${net.ended||net.libMissing?'':'<span class="dot"></span>'}<p>${msg}</p></div>${connHTML()}${btn}</section>`;
+}
+function setupHTML(){
+  const online=mode==='setup';
+  const saved=online?null:fetchStore(LOCAL_KEY);
+  const intro=(online
+    ?'Ein Kartenspiel zum Zusammenspielen: Jede Karte muss höher sein als die davor – in der Zahl oder in der Farbe. Den Haken: Zwei eurer Karten seht ihr selbst nicht, nur euer Gegenüber. Jeder spielt auf dem eigenen Gerät, ganz ohne Anmeldung.'
+    :'Ein Kartenspiel zum Zusammenspielen. Ihr spielt an einem Gerät und reicht es weiter – vor jedem Zug darf zuerst der andere Tipps geben.');
+  return heroHTML(intro)+
+    (saved&&saved.phase==='play'?`<section class="panel"><p><b>Ein angefangenes Spiel an diesem Gerät ist gespeichert</b> (${esc(saved.names[0])} und ${esc(saved.names[1])}).</p><div class="row"><button class="btn" data-act="resume">Weiterspielen</button></div></section>`:'')+
+    `<section class="panel"><h2>${online?'Online-Spiel eröffnen':'Spiel an einem Gerät'}</h2>
+      <div class="form">
+        ${[0,1].map(p=>`<div class="field p${p}"><label for="name-${p}">Spieler ${p+1}</label><input type="text" id="name-${p}" maxlength="16" placeholder="Vorname" value="${esc(ui.names[p])}">
+          ${online?`<label class="choice"><input type="radio" name="seat" value="${p}" ${ui.seat===p?'checked':''}> das bin ich</label>`:''}
+          <label class="choice"><input type="radio" name="starter" value="${p}" ${ui.starter===p?'checked':''}> fängt an</label></div>`).join('')}
+      </div>
+      <p class="eyebrow">Varianten (beliebig kombinierbar)</p>
+      <label class="choice"><input type="checkbox" id="v-ex" ${ui.vEx?'checked':''}><span><b>Tauschkarte</b> – etwas leichter: eine offene Karte in der Mitte, die ihr gegen Handkarten tauschen dürft.</span></label>
+      <label class="choice"><input type="checkbox" id="v-tide" ${ui.vTide?'checked':''}><span><b>Polwechsel</b> – schwer: zwei Sonderkarten im Stapel drehen die Farbfolge um.</span></label>
+      ${online?'<p class="muted">Danach bekommst du einen Link, den du der anderen Person schickst.</p>':''}
+      <div class="row"><button class="btn" data-act="start">${online?'Spiel eröffnen':'Spiel beginnen'}</button>
+      <button class="link" data-act="${online?'toLocal':'toOnline'}">${online?'Lieber an einem Gerät spielen':'Zurück zum Online-Spiel'}</button></div>
+    </section>${rulesHTML(false)}`;
+}
+
+/* ---------- Eingaben ---------- */
+document.addEventListener('input',e=>{
+  if(e.target.id==='name-0')ui.names[0]=e.target.value;
+  if(e.target.id==='name-1')ui.names[1]=e.target.value;
+});
+document.addEventListener('change',e=>{
+  if(e.target.name==='starter')ui.starter=+e.target.value;
+  if(e.target.name==='seat')ui.seat=+e.target.value;
+  if(e.target.id==='v-ex')ui.vEx=e.target.checked;
+  if(e.target.id==='v-tide')ui.vTide=e.target.checked;
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t||t.disabled)return;
+  const act=t.dataset.act;
+  if(act==='toastx'){ui.toast='';render();return;}
+  if(act==='home'){goHome();return;}
+  if(act==='toLocal'){mode='local';render();return;}
+  if(act==='toOnline'){mode='setup';render();return;}
+  if(act==='copy'){
+    const inp=document.getElementById('invite-link');
+    const done=()=>{ui.copied=true;render();setTimeout(()=>{ui.copied=false;render();},2500);};
+    try{navigator.clipboard.writeText(inviteUrl()).then(done,()=>{inp.select();});}catch(err){inp.select();}
+    return;
+  }
+  if(act==='start'){
+    const names=ui.names.map((n,i)=>n.trim()||('Spieler '+(i+1)));
+    if(names[0]===names[1])names[1]+=' 2';
+    const variants={ex:ui.vEx,tide:ui.vTide};
+    if(mode==='setup'){
+      net.gameId=rand(14);
+      history.replaceState(null,'',location.pathname+location.search+'#'+net.gameId);
+      mode='online';
+      const seats=[null,null];seats[ui.seat]=net.myId;
+      S=null;newGame(names,ui.starter,seats,variants);
+      commit();connectOnline();
+    } else {
+      S=null;T={g:0,rev:0,by:'',m:{}};store(LOCAL_TIPS,null);
+      newGame(names,ui.starter,null,variants);commit();
+    }
+    ui.confirmQuit=false;scrollTo(0,0);return;
+  }
+  if(act==='resume'){
+    S=fetchStore(LOCAL_KEY);T=fetchStore(LOCAL_TIPS)||T;
+    if(S.lphase==='advice')S.lphase='coverAdvice';
+    if(S.lphase==='turn')S.lphase='cover';
+    render();return;
+  }
+  if(!S)return;
+  const seat=S.online?mySeat():(S.lphase==='advice'?1-S.cur:S.cur);
+  switch(act){
+    case 'join':{const i=+t.dataset.seat;S.seats[i]=net.myId;commit();return;}
+    case 'askquit':ui.confirmQuit=true;break;
+    case 'noquit':ui.confirmQuit=false;break;
+    case 'quit':
+      ui.names=S.names.slice();ui.vEx=S.v.ex;ui.vTide=S.v.tide;ui.confirmQuit=false;
+      if(S.online){endOnline();return;}
+      S=null;store(LOCAL_KEY,null);break;
+    case 'lAdvice':if(!S.online&&S.lphase==='coverAdvice')S.lphase='advice';break;
+    case 'lSkip':case 'lCover':if(!S.online)S.lphase='cover';break;
+    case 'lTurn':if(!S.online&&S.lphase==='cover')S.lphase='turn';break;
+    case 'tip':{
+      const c=+t.dataset.c;
+      if(S.phase!=='play'||seat<0)return;
+      if(!S.hands[1-seat].some(h=>h.c===c))return;
+      cycleTip(c,seat);return;
+    }
+    case 'sel':{
+      const c=+t.dataset.c;
+      if(!actingHere(seat))return;
+      ui.sel=ui.sel===c?null:c;break;
+    }
+    case 'bsel':{
+      if(!actingHere(BUDDY))return;
+      const i=+t.dataset.slot;ui.bsel=ui.bsel===i?null:i;break;
+    }
+    case 'exMode':if(canExchange(seat)&&actingHere(seat)){ui.exMode=true;ui.sel=null;}break;
+    case 'noEx':ui.exMode=false;ui.sel=null;break;
+    case 'doEx':
+      if(!actingHere(seat)||ui.sel==null)return;
+      if(exchange(seat,ui.sel)){ui.exMode=false;ui.sel=null;commit();}
+      return;
+    case 'play':
+      if(!actingHere(seat)||ui.sel==null)return;
+      if(playHand(seat,ui.sel)){commit();}
+      return;
+    case 'bplay':
+      if(!actingHere(BUDDY)||ui.bsel==null)return;
+      if(playBuddy(ui.bsel)){commit();}
+      return;
+    case 'rematch':
+      if(S.phase!=='over')return;
+      newGame(S.names,1-S.firstStarter,S.online?S.seats.slice():null,S.v);commit();scrollTo(0,0);return;
+  }
+  render();
+});
+window.addEventListener('hashchange',()=>location.reload());
+// Für Tests: Zugriff auf Stand und Züge
+window.NL={get S(){return S;},get T(){return T;},mySeat,playHand,playBuddy,exchange,canPlay,commit,cycleTip};
+
+/* ---------- Start ---------- */
+(function boot(){
+  net.myId=deviceId();
+  const id=location.hash.replace(/^#/,'');
+  if(/^[a-z0-9]{8,32}$/.test(id)){
+    net.gameId=id;mode='online';
+    const cached=fetchStore(cacheKey());
+    if(cached&&cached.ended){net.ended=true;net.endedRev=cached.rev;}
+    else if(cached&&cached.names){S=cached;}
+    T=fetchStore(tipsKey())||T;
+    render();connectOnline();
+  } else {
+    mode='setup';render();
+  }
+})();
+</script>
+</body>
+</html>
